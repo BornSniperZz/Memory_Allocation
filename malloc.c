@@ -1,9 +1,17 @@
+// Uncomment line out when running on Windows
+#define _GNU_SOURCE
+
 #include "malloc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
-#include <windows.h>
 #include <unistd.h>
+
+// Windows Imports
+//#include <windows.h>
+
+// Linux Imports
+#include <stdint.h>
 
 // Macros for keeping track of proper sizing
     // Use macros for compile-time constants...
@@ -106,7 +114,7 @@ void my_free(void *block_ptr) {
     // Verify the block_ptr is actually inside the heap
         // Note: this range check is only valid for sbrk() single it produces a single contiguous heap region.
         //  It would NOT be safe with VirtualAlloc(), // which produces non-contiguous independent memory regions.
-    if (block_ptr < GLOBAL_HEAP_HEAD || block_ptr > GLOBAL_HEAP_TAIL) {
+    if ((void*)block_ptr < (void*)GLOBAL_HEAP_HEAD || (void*)block_ptr > (void*)GLOBAL_HEAP_TAIL) {
         return;
     }
 
@@ -279,10 +287,7 @@ void print_out_heap() {
 
     printf("\nCurrent Heap:\n");
     while (current != NULL) {
-        printf("Block at %p | payload size = %zu | free = %d\n",
-               (void*)current,
-               current->size,
-               current->free);
+        print_current_block(current);
         current = current->next;
     }
     printf("\n");
