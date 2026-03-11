@@ -171,5 +171,7 @@ int main() {
     test_large_allocation();
     test_random_stress();
 
+    printf("All tests have finished!\n");
+
     return 0;
 }

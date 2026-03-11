@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <windows.h>
+#include <unistd.h>
 
 // Macros for keeping track of proper sizing
     // Use macros for compile-time constants...
@@ -103,6 +104,8 @@ void my_free(void *block_ptr) {
     }
 
     // Verify the block_ptr is actually inside the heap
+        // Note: this range check is only valid for sbrk() single it produces a single contiguous heap region.
+        //  It would NOT be safe with VirtualAlloc(), // which produces non-contiguous independent memory regions.
     if (block_ptr < GLOBAL_HEAP_HEAD || block_ptr > GLOBAL_HEAP_TAIL) {
         return;
     }
@@ -134,8 +137,25 @@ static memory_block* extend_heap_memory(size_t size) {
     size_t memory_size_to_request = sizeof(memory_block) + size;
 
     // Request that amount of memory from the OS
-    void* memory = VirtualAlloc(NULL, memory_size_to_request, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-    if (memory == NULL) {
+
+    // --- Windows ---
+    // Windows-specific: VirtualAlloc requests a new region of virtual memory from the OS.
+        // MEM_RESERVE | MEM_COMMIT allocates and maps the pages in one step.
+        // Note: this allocator does not release memory back to the OS during the program's lifetime.
+            // All memory is reclaimed by the OS on exit.
+        // A production allocator would call VirtualFree() / munmap() when memory regions become free.
+    // void* memory = VirtualAlloc(NULL, memory_size_to_request, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    // if (memory == NULL) {
+    //     return NULL;
+    // }
+
+    // --- Linux (sbrk) ---
+    // Linux-specific: sbrk() grows the process's data segment by moving the program break.
+        // Returns a pointer to the start of the newly allocated region, or (void*)-1 on failure.
+        // Note: sbrk() is considered legacy and is not thread-safe.
+            // It is used here for simplicity; mmap() is the modern preferred alternative.
+    void* memory = sbrk((intptr_t)memory_size_to_request);
+    if (memory == (void*)-1) {
         return NULL;
     }
 
